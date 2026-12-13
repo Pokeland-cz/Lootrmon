@@ -8,6 +8,7 @@ pluginManagement {
             }
         }
         maven { url "https://maven.neoforged.net/" }
+        maven { url "https://maven.minecraftforge.net/" }
         gradlePluginPortal()
     }
 }
