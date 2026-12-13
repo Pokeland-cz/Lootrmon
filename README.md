@@ -37,14 +37,30 @@ chest open, Minecraft re-sends the "chest is open" block event every few ticks. 
 **Fix:** `GildedLootChestBlockEntity.triggerEvent` changes the pose only when the chest actually goes from
 closed to open or from open to closed. Cobblemon's own gilded chest does the same.
 
+### Behaviour fixes
+
+The converted chest now behaves like Lootr's own containers and like Cobblemon's gilded chest:
+
+- Other mods can no longer insert items into it through the Fabric Transfer API. Those items used to vanish
+  when the chunk unloaded.
+- It follows Lootr's `blast_immune` and `blast_resistant` settings.
+- Breaking it drops a `cobblemon:gilded_chest`. It is mined faster with an axe and breaking it angers
+  piglins.
+- Lootr's refresh and decay particles show on it, and opening it grants Lootr's chest advancement.
+- It rotates and mirrors with structures (structure blocks, WorldEdit, `/place`).
+- It uses the gilded chest sounds instead of the wooden chest sounds.
+
 ### NeoForge removed
 
 The `neoforge` module and every reference to it were removed from the build.
 
-### Build fix
+### Build changes
 
-`settings.gradle` now lists the Forge Maven repository. Architectury Loom needs it, and without it the build
-fails on a machine that doesn't already have those plugins cached.
+- `settings.gradle` now lists the Forge Maven repository. Architectury Loom needs it, and without it the build
+  fails on a machine that doesn't already have those plugins cached.
+- Publishing to CurseForge and Modrinth was removed. It pointed at the upstream projects.
+- The build no longer calls git, so it also works from a source archive without a repository.
+- Unused build configuration was removed (MixinExtras, the empty access widener, the `oxipng` task).
 
 ## How it works
 
@@ -71,6 +87,13 @@ sh ./gradlew :fabric:build
 Use `sh` because `gradlew` isn't marked executable in the repository. The jar is written to
 `fabric/build/libs/lootrmon-fabric-1.21.1-<version>.jar`. Use the file without `-dev-shadow` or `-sources` in
 its name.
+
+`runServer` and `runClient` do not work, so the mod has to be tested on a real server and client:
+
+- Lootr publishes no Fabric jar that this version of Architectury Loom (1.7) accepts. Its Maven only has a
+  `-dev` jar, and Loom rejects the Modrinth release because it was built with a newer Loom.
+- Cobblemon 1.8.4 crashes on startup in the development environment, because its Kotlin metadata is not
+  remapped there.
 
 ## License
 
@@ -117,14 +140,30 @@ nezavřel.
 **Oprava:** `GildedLootChestBlockEntity.triggerEvent` mění pózu jen tehdy, když se truhla opravdu otevře nebo
 zavře. Vlastní gilded chesta Cobblemonu to dělá stejně.
 
+### Opravy chování
+
+Převedená truhla se teď chová jako vlastní kontejnery Lootru a jako gilded chesta z Cobblemonu:
+
+- Jiné módy do ní už nemůžou vkládat předměty přes Fabric Transfer API. Takové předměty dřív zmizely, když se
+  chunk odnačetl.
+- Řídí se nastavením `blast_immune` a `blast_resistant` z Lootru.
+- Po rozbití z ní vypadne `cobblemon:gilded_chest`. Sekerou se těží rychleji a její rozbití rozzlobí pigliny.
+- Zobrazují se na ní částice Lootru pro refresh a decay a za její otevření hráč dostane advancement Lootru
+  za truhlu.
+- Otáčí a zrcadlí se spolu se strukturou (structure blocky, WorldEdit, `/place`).
+- Má zvuky gilded chesty místo zvuků dřevěné truhly.
+
 ### Odebrán NeoForge
 
 Modul `neoforge` a všechny odkazy na něj jsou z buildu odstraněné.
 
-### Oprava buildu
+### Změny buildu
 
-V `settings.gradle` je teď Maven repozitář Forge. Potřebuje ho Architectury Loom a bez něj build selže na
-počítači, který tyto pluginy nemá v cache.
+- V `settings.gradle` je teď Maven repozitář Forge. Potřebuje ho Architectury Loom a bez něj build selže na
+  počítači, který tyto pluginy nemá v cache.
+- Publikování na CurseForge a Modrinth je odstraněné. Mířilo na projekty upstreamu.
+- Build už nevolá git, takže funguje i ze staženého archivu bez repozitáře.
+- Nepoužívaná konfigurace buildu je pryč (MixinExtras, prázdný access widener, úloha `oxipng`).
 
 ## Jak to funguje
 
@@ -150,6 +189,12 @@ sh ./gradlew :fabric:build
 `sh` je potřeba, protože `gradlew` nemá v repozitáři nastavený spustitelný bit. Jar najdete v
 `fabric/build/libs/lootrmon-fabric-1.21.1-<verze>.jar`. Použijte soubor, který nemá v názvu `-dev-shadow` ani
 `-sources`.
+
+`runServer` a `runClient` nefungují, mód je proto potřeba zkoušet na skutečném serveru a klientu:
+
+- Lootr nevydává jar pro Fabric, který by tahle verze Architectury Loomu (1.7) přijala. Na jeho Mavenu je jen
+  `-dev` jar a vydání z Modrinthu Loom odmítne, protože je sestavené novějším Loomem.
+- Cobblemon 1.8.4 ve vývojovém prostředí spadne při startu, protože se v něm nepřemapují jeho Kotlin metadata.
 
 ## Licence
 
