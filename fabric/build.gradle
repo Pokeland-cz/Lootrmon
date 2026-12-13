@@ -7,10 +7,6 @@ architectury {
     fabric()
 }
 
-loom {
-    accessWidenerPath = project(":common").loom.accessWidenerPath
-}
-
 configurations {
     common
     shadowCommon // Don't use shadow from the shadow plugin because we don't want IDEA to index this.
@@ -24,9 +20,6 @@ dependencies {
     modImplementation "net.fabricmc:fabric-loader:${rootProject.fabric_loader_version}"
     modApi "net.fabricmc.fabric-api:fabric-api:${rootProject.fabric_api_version}"
 
-    implementation(annotationProcessor("io.github.llamalad7:mixinextras-common:${rootProject.mixin_extras}"))
-    implementation("io.github.llamalad7:mixinextras-fabric:${rootProject.mixin_extras}")
-
     common(project(path: ":common", configuration: "namedElements")) { transitive false }
     shadowCommon(project(path: ":common", configuration: "transformProductionFabric")) { transitive false }
 
@@ -36,8 +29,8 @@ dependencies {
     modCompileOnly("maven.modrinth:modmenu:${rootProject.mod_menu}")
     modRuntimeOnly("maven.modrinth:modmenu:${rootProject.mod_menu}")
 
-    modCompileOnly("noobanidus.mods.lootr:lootr-fabric:${rootProject.lootr_version}")
-    modRuntimeOnly("noobanidus.mods.lootr:lootr-fabric:${rootProject.lootr_version}")
+    // Lootr is not listed here: the common module compiles against lootr-common, and there is no Lootr Fabric
+    // artifact this Loom version can use for runServer/runClient (see "Building" in the README).
 
     modImplementation "net.fabricmc:fabric-language-kotlin:$project.kotlin_fabric_version"
     modImplementation "com.cobblemon:fabric:${project.cobblemon_version}"
@@ -56,14 +49,12 @@ processResources {
 }
 
 shadowJar {
-    exclude "architectury.common.json"
     exclude "resources/"
     configurations = [project.configurations.shadowCommon]
     archiveClassifier.set("dev-shadow")
 }
 
 remapJar {
-    injectAccessWidener = true
     inputFile.set shadowJar.archiveFile
     dependsOn shadowJar
     archiveClassifier.set(null)
@@ -84,14 +75,3 @@ components.java {
         skip()
     }
 }
-
-def ENV = System.getenv()
-
-publishing {
-}
-
-task buildAndRelease{}
-tasks.build.mustRunAfter tasks.clean
-tasks.publish.mustRunAfter tasks.build
-tasks.publishMods.mustRunAfter tasks.publish
-tasks.buildAndRelease.dependsOn(tasks.clean, tasks.build, tasks.publish, tasks.publishMods)
