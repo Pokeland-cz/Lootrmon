@@ -43,12 +43,6 @@ subprojects {
                     "curse-slug": "lootrmon",
                     "modrinth-id": "ywwXJDli",
                     "title": "for Fabric"
-            ],
-            "neoforge": [
-                    "curse-id": "1405644",
-                    "curse-slug": "lootrmon",
-                    "modrinth-id": "ywwXJDli",
-                    "title": "for NeoForge"
             ]
     ]
 
@@ -56,10 +50,6 @@ subprojects {
             "fabric": [
                     "fabric-api": true,
                     "cloth-config": true,
-                    "cobblemon": true,
-                    "lootr": true
-            ],
-            "neoforge": [
                     "cobblemon": true,
                     "lootr": true
             ]
@@ -163,9 +153,6 @@ allprojects {
     repositories {
         mavenLocal()
         maven {
-            url "https://maven.neoforged.net/releases/"
-        }
-        maven {
             url = 'https://api.modrinth.com/maven/'
             content {
                 includeGroup 'maven.modrinth'
@@ -238,5 +225,5 @@ void minimizePNGFile(File file) {
 }
 
 task buildAndReleaseAll{
-    dependsOn(':common:buildAndRelease', ':neoforge:buildAndRelease', ':fabric:buildAndRelease')
+    dependsOn(':common:buildAndRelease', ':fabric:buildAndRelease')
 }
