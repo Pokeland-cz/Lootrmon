@@ -1,6 +1,5 @@
 package noobanidus.mods.lootrmon.common.client;
 
-import com.cobblemon.mod.common.client.CobblemonResources;
 import com.cobblemon.mod.common.client.render.models.blockbench.PosableModel;
 import com.cobblemon.mod.common.client.render.models.blockbench.PosableState;
 import com.cobblemon.mod.common.client.render.models.blockbench.repository.RenderContext;
@@ -18,10 +17,15 @@ import noobanidus.mods.lootr.common.client.ClientHooks;
 import noobanidus.mods.lootrmon.common.LootrmonIds;
 import noobanidus.mods.lootrmon.common.block.entity.GildedLootChestBlockEntity;
 
-import java.util.HashSet;
 import java.util.Set;
 
 public class GildedLootChestBlockRenderer implements BlockEntityRenderer<GildedLootChestBlockEntity> {
+  // render() runs for every visible chest on every frame, so nothing here is allocated per call.
+  private static final ResourceLocation POSER_ID = LootrmonIds.crl("gilded_chest");
+  private static final ResourceLocation TEXTURE = LootrmonIds.crl("textures/block/functional/gilded_chest.png");
+  private static final ResourceLocation TEXTURE_OPENED = LootrmonIds.rl("textures/block/functional/gilded_loot_chest_open.png");
+  private static final Set<String> ASPECTS = Set.of();
+
   private final RenderContext renderContext = new RenderContext();
   {
     renderContext.put(RenderContext.Companion.getRENDER_STATE(), RenderContext.RenderState.BLOCK);
@@ -39,22 +43,20 @@ public class GildedLootChestBlockRenderer implements BlockEntityRenderer<GildedL
       return;
     }
 
-    ResourceLocation poserId = LootrmonIds.crl("gilded_chest");
-    PosableState state = blockEntity.posableState;
-    Set<String> aspects = new HashSet<>();
-    state.setCurrentAspects(aspects);
+    PosableState state = blockEntity.getPosableState();
+    state.setCurrentAspects(ASPECTS);
     state.updatePartialTicks(f);
 
-    ResourceLocation texture = blockEntity.hasClientOpened(player) ? LootrmonIds.rl("textures/block/functional/gilded_loot_chest_open.png") : LootrmonIds.crl("textures/block/functional/gilded_chest.png");
+    ResourceLocation texture = blockEntity.hasClientOpened(player) ? TEXTURE_OPENED : TEXTURE;
 
-    PosableModel model = VaryingModelRepository.INSTANCE.getPoser(poserId, state);
+    PosableModel model = VaryingModelRepository.INSTANCE.getPoser(POSER_ID, state);
     model.context = renderContext;
     var consumer = multiBufferSource.getBuffer(RenderType.entityCutout(texture));
     model.setBufferProvider(multiBufferSource);
     state.setCurrentModel(model);
-    renderContext.put(RenderContext.Companion.getASPECTS(), aspects);
+    renderContext.put(RenderContext.Companion.getASPECTS(), ASPECTS);
     renderContext.put(RenderContext.Companion.getTEXTURE(), texture);
-    renderContext.put(RenderContext.Companion.getSPECIES(), poserId);
+    renderContext.put(RenderContext.Companion.getSPECIES(), POSER_ID);
     renderContext.put(RenderContext.Companion.getPOSABLE_STATE(), state);
 
     poseStack.pushPose();
@@ -68,13 +70,11 @@ public class GildedLootChestBlockRenderer implements BlockEntityRenderer<GildedL
         state,
         0f, 0f, 0f, 0f, state.getAnimationSeconds() * 20
     );
+    // PosableModel.render draws the base model and then every layer in the layer context, so one call is enough.
+    // Cobblemon's own renderer calls it twice, which draws the base model twice.
+    model.setLayerContext(multiBufferSource, state, VaryingModelRepository.INSTANCE.getLayers(POSER_ID, state));
     model.render(renderContext, poseStack, consumer, i, j, -0x1);
-    var layers = VaryingModelRepository.INSTANCE.getLayers(poserId, state);
-    layers.forEach(layer -> {
-      model.setLayerContext(multiBufferSource, state, layers);
-      model.render(renderContext, poseStack, consumer, i, j, -0x1);
-      model.resetLayerContext();
-    });
+    model.resetLayerContext();
     model.setDefault();
     poseStack.popPose();
   }

@@ -1,9 +1,9 @@
 package noobanidus.mods.lootrmon.common;
 
+import com.cobblemon.mod.common.CobblemonSounds;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockBehaviour;
-import noobanidus.mods.lootr.common.api.LootrConstants;
 
 public class LootrmonIds {
   public static final String MODID = "lootrmon";
@@ -18,5 +18,10 @@ public class LootrmonIds {
 
   public static final ResourceLocation GILDED_CHEST = rl("gilded_chest");
 
-  public static final BlockBehaviour.Properties GILDED_CHEST_PROPERTIES = LootrConstants.CHEST_PROPERTIES;
+  // Same as Cobblemon's gilded chest, with Lootr's chest hardness. This is a separate instance on purpose:
+  // LootrConstants.CHEST_PROPERTIES is shared with Lootr's own chest and must not be modified.
+  public static final BlockBehaviour.Properties GILDED_CHEST_PROPERTIES = BlockBehaviour.Properties.ofFullCopy(Blocks.CHEST)
+      .strength(2.5f)
+      .noOcclusion()
+      .sound(CobblemonSounds.GILDED_CHEST_SOUNDS);
 }

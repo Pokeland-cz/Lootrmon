@@ -21,7 +21,6 @@ import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.entity.ContainerOpenersCounter;
@@ -30,10 +29,12 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.loot.LootTable;
 import noobanidus.mods.lootr.common.api.ILootrBlockEntityConverter;
 import noobanidus.mods.lootr.common.api.ILootrType;
-import noobanidus.mods.lootr.common.api.LootrAPI;
+import noobanidus.mods.lootr.common.api.ILootrWorldlyContainer;
+import noobanidus.mods.lootr.common.api.advancement.IContainerTrigger;
 import noobanidus.mods.lootr.common.api.data.LootrBlockType;
 import noobanidus.mods.lootr.common.api.data.SimpleLootrInstance;
 import noobanidus.mods.lootr.common.api.data.blockentity.ILootrBlockEntity;
+import noobanidus.mods.lootr.common.api.registry.LootrRegistry;
 import noobanidus.mods.lootr.common.data.LootrInventory;
 import noobanidus.mods.lootrmon.common.impl.type.GildedChestType;
 import org.jetbrains.annotations.NotNull;
@@ -43,9 +44,12 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 
-public class GildedLootChestBlockEntity extends RandomizableContainerBlockEntity implements ILootrBlockEntity {
+// ILootrWorldlyContainer exposes no slots on any face. Lootr's hopper mixin already blocks vanilla hoppers, but the
+// Fabric Transfer API wraps any Container block entity directly, and without this it would insert into the shared
+// empty item list, which is never saved.
+public class GildedLootChestBlockEntity extends RandomizableContainerBlockEntity implements ILootrBlockEntity, ILootrWorldlyContainer {
   private final SimpleLootrInstance lootrInstance = new SimpleLootrInstance(this::getVisualOpeners, 27);
-  public final GildedState posableState = new GildedState();
+  private @Nullable GildedState posableState;
   private final ContainerOpenersCounter openersCounter = new ContainerOpenersCounter() {
     @Override
     protected void onOpen(Level level, BlockPos pos, BlockState state) {
@@ -78,11 +82,19 @@ public class GildedLootChestBlockEntity extends RandomizableContainerBlockEntity
     }
   };
 
-  // TODO: Fill this in
   public static Supplier<BlockEntityType<GildedLootChestBlockEntity>> type;
 
   public GildedLootChestBlockEntity(BlockPos blockPos, BlockState blockState) {
     super(type.get(), blockPos, blockState);
+  }
+
+  // Animation state is only needed for rendering. It is created on first use so that the server
+  // does not build a MoLang runtime for every loaded chest.
+  public GildedState getPosableState() {
+    if (posableState == null) {
+      posableState = new GildedState();
+    }
+    return posableState;
   }
 
   @Override
@@ -162,10 +174,45 @@ public class GildedLootChestBlockEntity extends RandomizableContainerBlockEntity
   }
 
   @Override
+  public void setHasBeenOpened(boolean value) {
+    lootrInstance.setHasBeenOpened(value);
+  }
+
+  @Override
+  public int getRandomOffset() {
+    return lootrInstance.getRandomOffset();
+  }
+
+  @Override
+  public @Nullable IContainerTrigger getTrigger() {
+    return LootrRegistry.getChestTrigger();
+  }
+
+  @Override
+  public void setClientRefreshing(boolean value) {
+    lootrInstance.setClientRefreshing(value);
+  }
+
+  @Override
+  public void setClientDecaying(boolean value) {
+    lootrInstance.setClientDecaying(value);
+  }
+
+  @Override
+  public boolean isClientRefreshing() {
+    return lootrInstance.isClientRefreshing();
+  }
+
+  @Override
+  public boolean isClientDecaying() {
+    return lootrInstance.isClientDecaying();
+  }
+
+  @Override
   public boolean isPhysicallyOpen() {
     if (level != null) {
       if (level.isClientSide()) {
-        return posableState.getCurrentPose().equals("open");
+        return posableState != null && "open".equals(posableState.getCurrentPose());
       }
     }
 
@@ -234,13 +281,8 @@ public class GildedLootChestBlockEntity extends RandomizableContainerBlockEntity
     return level;
   }
 
-  private void signalOpenCount(Level level, BlockPos pos, BlockState state, int p155364, int p155365) {
-    level.blockEvent(pos, this.getBlockState().getBlock(), 1, p155365);
-    if (LootrAPI.isCustomTrapped() && p155364 == p155365 && isInfoReferenceInventory()) {
-      Block block = state.getBlock();
-      level.updateNeighborsAt(pos, block);
-      level.updateNeighborsAt(pos.below(), block);
-    }
+  private void signalOpenCount(Level level, BlockPos pos, BlockState state, int oldCount, int newCount) {
+    level.blockEvent(pos, state.getBlock(), 1, newCount);
   }
 
   @Override
@@ -287,16 +329,19 @@ public class GildedLootChestBlockEntity extends RandomizableContainerBlockEntity
   @Override
   public boolean triggerEvent(int i, int j) {
     if (i == 1) {
-      var isNowOpen = j > 0;
-      var wasOpen = posableState.getCurrentPose().equals("open");
-      var model = posableState.getCurrentModel();
+      // This also runs on the server, where the state is never created. It must still return true there,
+      // otherwise the event is not sent to clients.
+      var state = posableState;
+      var model = state == null ? null : state.getCurrentModel();
       if (model != null) {
+        var isNowOpen = j > 0;
+        var wasOpen = "open".equals(state.getCurrentPose());
         // recheckOpeners() re-sends the open count every few ticks while the chest is open,
         // so only change pose on a real transition (same as Cobblemon's GildedChestBlockEntity).
         if (isNowOpen && !wasOpen) {
-          model.moveToPose(posableState, model.getPose("open"));
+          model.moveToPose(state, model.getPose("open"));
         } else if (!isNowOpen && wasOpen) {
-          model.moveToPose(posableState, model.getPose("closed"));
+          model.moveToPose(state, model.getPose("closed"));
         }
       }
       return true;

@@ -20,7 +20,6 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.pathfinder.PathComputationType;
@@ -56,6 +55,11 @@ public class GildedLootChestBlock extends BaseEntityBlock implements SimpleWater
   @Override
   protected MapCodec<? extends BaseEntityBlock> codec() {
     return CODEC;
+  }
+
+  @Override
+  public float getExplosionResistance() {
+    return LootrAPI.getExplosionResistance(this, super.getExplosionResistance());
   }
 
   @Override
@@ -109,6 +113,16 @@ public class GildedLootChestBlock extends BaseEntityBlock implements SimpleWater
     Direction direction = context.getHorizontalDirection().getOpposite();
     FluidState fluidstate = context.getLevel().getFluidState(context.getClickedPos());
     return this.defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, direction).setValue(BlockStateProperties.WATERLOGGED, fluidstate.getType() == Fluids.WATER);
+  }
+
+  @Override
+  protected BlockState rotate(BlockState state, Rotation rotation) {
+    return state.setValue(BlockStateProperties.HORIZONTAL_FACING, rotation.rotate(state.getValue(BlockStateProperties.HORIZONTAL_FACING)));
+  }
+
+  @Override
+  protected BlockState mirror(BlockState state, Mirror mirror) {
+    return state.rotate(mirror.getRotation(state.getValue(BlockStateProperties.HORIZONTAL_FACING)));
   }
 
   @Override
