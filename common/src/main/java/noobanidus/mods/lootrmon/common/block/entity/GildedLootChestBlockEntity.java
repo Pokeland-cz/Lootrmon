@@ -291,9 +291,11 @@ public class GildedLootChestBlockEntity extends RandomizableContainerBlockEntity
       var wasOpen = posableState.getCurrentPose().equals("open");
       var model = posableState.getCurrentModel();
       if (model != null) {
+        // recheckOpeners() re-sends the open count every few ticks while the chest is open,
+        // so only change pose on a real transition (same as Cobblemon's GildedChestBlockEntity).
         if (isNowOpen && !wasOpen) {
           model.moveToPose(posableState, model.getPose("open"));
-        } else {
+        } else if (!isNowOpen && wasOpen) {
           model.moveToPose(posableState, model.getPose("closed"));
         }
       }
