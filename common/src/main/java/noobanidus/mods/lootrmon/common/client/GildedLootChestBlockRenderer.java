@@ -10,12 +10,15 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import noobanidus.mods.lootr.common.client.ClientHooks;
 import noobanidus.mods.lootrmon.common.LootrmonIds;
 import noobanidus.mods.lootrmon.common.block.entity.GildedLootChestBlockEntity;
+import org.joml.Quaternionf;
 
 import java.util.Set;
 
@@ -25,6 +28,16 @@ public class GildedLootChestBlockRenderer implements BlockEntityRenderer<GildedL
   private static final ResourceLocation TEXTURE = LootrmonIds.crl("textures/block/functional/gilded_chest.png");
   private static final ResourceLocation TEXTURE_OPENED = LootrmonIds.rl("textures/block/functional/gilded_loot_chest_open.png");
   private static final Set<String> ASPECTS = Set.of();
+
+  // PoseStack.mulPose only reads the quaternion, so these can be shared. YAW_BY_FACING combines the facing rotation
+  // with the extra 180 degree turn, indexed by Direction.get2DDataValue().
+  private static final Quaternionf FLIP_Z = Axis.ZP.rotationDegrees(180.0f);
+  private static final Quaternionf[] YAW_BY_FACING = new Quaternionf[4];
+  static {
+    for (Direction direction : Direction.Plane.HORIZONTAL) {
+      YAW_BY_FACING[direction.get2DDataValue()] = Axis.YP.rotationDegrees(direction.toYRot() + 180.0f);
+    }
+  }
 
   private final RenderContext renderContext = new RenderContext();
   {
@@ -39,13 +52,14 @@ public class GildedLootChestBlockRenderer implements BlockEntityRenderer<GildedL
   @Override
   public void render(GildedLootChestBlockEntity blockEntity, float f, PoseStack poseStack, MultiBufferSource multiBufferSource, int i, int j) {
     Player player = ClientHooks.getPlayer();
-    if (player == null) {
+    Level level = blockEntity.getLevel();
+    if (player == null || level == null) {
       return;
     }
 
     PosableState state = blockEntity.getPosableState();
     state.setCurrentAspects(ASPECTS);
-    state.updatePartialTicks(f);
+    state.updatePartialTicks(blockEntity.advanceAnimationClock(level.getGameTime() + (double) f));
 
     ResourceLocation texture = blockEntity.hasClientOpened(player) ? TEXTURE_OPENED : TEXTURE;
 
@@ -60,10 +74,9 @@ public class GildedLootChestBlockRenderer implements BlockEntityRenderer<GildedL
     renderContext.put(RenderContext.Companion.getPOSABLE_STATE(), state);
 
     poseStack.pushPose();
-    poseStack.mulPose(Axis.ZP.rotationDegrees(180.0f));
+    poseStack.mulPose(FLIP_Z);
     poseStack.translate(-0.5, 0, 0.5);
-    poseStack.mulPose(Axis.YP.rotationDegrees(blockEntity.getBlockState().getValue(BlockStateProperties.HORIZONTAL_FACING).toYRot()));
-    poseStack.mulPose(Axis.YP.rotationDegrees(180f));
+    poseStack.mulPose(YAW_BY_FACING[blockEntity.getBlockState().getValue(BlockStateProperties.HORIZONTAL_FACING).get2DDataValue()]);
 
     model.applyAnimations(
         null,

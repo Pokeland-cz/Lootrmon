@@ -50,6 +50,7 @@ import java.util.function.Supplier;
 public class GildedLootChestBlockEntity extends RandomizableContainerBlockEntity implements ILootrBlockEntity, ILootrWorldlyContainer {
   private final SimpleLootrInstance lootrInstance = new SimpleLootrInstance(this::getVisualOpeners, 27);
   private @Nullable GildedState posableState;
+  private double lastAnimationTicks = Double.NaN;
   private final ContainerOpenersCounter openersCounter = new ContainerOpenersCounter() {
     @Override
     protected void onOpen(Level level, BlockPos pos, BlockState state) {
@@ -95,6 +96,22 @@ public class GildedLootChestBlockEntity extends RandomizableContainerBlockEntity
       posableState = new GildedState();
     }
     return posableState;
+  }
+
+  /**
+   * Returns how many ticks have passed since the previous call. Client only, called once per frame by the renderer.
+   * <p>
+   * GildedState.updatePartialTicks adds its argument to the animation time. Cobblemon passes the frame's partial tick
+   * (0..1) there, which makes the animation speed depend on the frame rate. Passing the real elapsed time keeps it at
+   * 20 ticks per second. Game time is a long, so this is kept in double: a float loses whole ticks after ~9 days.
+   */
+  public float advanceAnimationClock(double nowTicks) {
+    double previous = lastAnimationTicks;
+    lastAnimationTicks = nowTicks;
+    if (Double.isNaN(previous) || nowTicks <= previous) {
+      return 0f;
+    }
+    return (float) (nowTicks - previous);
   }
 
   @Override
@@ -243,7 +260,8 @@ public class GildedLootChestBlockEntity extends RandomizableContainerBlockEntity
 
   @Override
   public @Nullable Component getInfoDisplayName() {
-    return getDefaultName();
+    // Includes the custom name, if the chest has one (same as Lootr's chest).
+    return getDisplayName();
   }
 
   @Override
